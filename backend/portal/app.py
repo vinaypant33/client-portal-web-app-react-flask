@@ -5,6 +5,7 @@ from flask import Flask, jsonify
 from werkzeug.exceptions import HTTPException
 
 from . import db
+from .rules import ValidationError
 
 
 class APIError(Exception):
@@ -32,6 +33,10 @@ def create_app(config: dict = None) -> Flask:
     @app.errorhandler(APIError)
     def api_error(e):
         return jsonify(error=e.message, **e.extra), e.status
+
+    @app.errorhandler(ValidationError)
+    def validation_error(e):
+        return jsonify(error="Please correct the highlighted fields.", fields=e.errors), 422
 
     @app.errorhandler(HTTPException)
     def http_error(e):

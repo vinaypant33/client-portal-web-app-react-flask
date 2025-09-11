@@ -1,0 +1,46 @@
+{
+  "_comment": "Single source of truth for form rules, statuses and SLAs. Read by the Flask backend (portal/rules.py) and the React frontend (src/lib/validation.js).",
+  "forms": {
+    "ticket": {
+      "subject": {"type": "string", "required": true, "minLength": 5, "maxLength": 120},
+      "description": {"type": "string", "required": true, "minLength": 20, "maxLength": 5000},
+      "category": {"type": "string", "required": true,
+                   "enum": ["billing", "technical", "account", "feature_request", "other"]},
+      "priority": {"type": "string", "required": true, "enum": ["low", "normal", "high", "urgent"]}
+    },
+    "comment": {
+      "body": {"type": "string", "required": true, "minLength": 2, "maxLength": 5000},
+      "internal": {"type": "boolean", "required": false}
+    },
+    "login": {
+      "email": {"type": "string", "required": true, "format": "email", "maxLength": 200},
+      "password": {"type": "string", "required": true, "minLength": 1, "maxLength": 200}
+    },
+    "user": {
+      "email": {"type": "string", "required": true, "format": "email", "maxLength": 200},
+      "name": {"type": "string", "required": true, "minLength": 2, "maxLength": 100},
+      "role": {"type": "string", "required": true, "enum": ["client", "agent", "admin"]},
+      "organization_id": {"type": "integer", "required": false},
+      "password": {"type": "string", "required": true, "minLength": 10, "maxLength": 200}
+    }
+  },
+  "statuses": ["new", "open", "pending_client", "resolved", "closed"],
+  "transitions": {
+    "new":            {"open": ["agent", "admin"], "resolved": ["agent", "admin"], "closed": ["client", "admin"]},
+    "open":           {"pending_client": ["agent", "admin"], "resolved": ["agent", "admin"], "closed": ["client", "admin"]},
+    "pending_client": {"open": ["client", "agent", "admin"], "resolved": ["agent", "admin"], "closed": ["client", "admin"]},
+    "resolved":       {"open": ["client", "agent", "admin"], "closed": ["client", "agent", "admin"]},
+    "closed":         {}
+  },
+  "reopen_window_days": 14,
+  "sla_hours": {
+    "standard": {"low":    {"response": 48, "resolution": 240},
+                 "normal": {"response": 24, "resolution": 120},
+                 "high":   {"response": 8,  "resolution": 48},
+                 "urgent": {"response": 2,  "resolution": 12}},
+    "premium":  {"low":    {"response": 24, "resolution": 120},
+                 "normal": {"response": 8,  "resolution": 72},
+                 "high":   {"response": 4,  "resolution": 24},
+                 "urgent": {"response": 1,  "resolution": 8}}
+  }
+}
