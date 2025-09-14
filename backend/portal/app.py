@@ -42,6 +42,10 @@ def create_app(config: dict = None) -> Flask:
     def http_error(e):
         return jsonify(error=e.description), e.code
 
+    from . import auth
+
+    app.register_blueprint(auth.bp, url_prefix="/api")
+
     @app.get("/api/health")
     def health():
         return {"status": "ok"}

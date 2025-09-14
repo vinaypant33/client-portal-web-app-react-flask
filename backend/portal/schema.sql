@@ -60,3 +60,9 @@ CREATE TABLE IF NOT EXISTS ticket_events (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_events_ticket ON ticket_events (ticket_id);
+
+CREATE TABLE IF NOT EXISTS login_failures (
+    email      TEXT NOT NULL,
+    failed_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_login_failures ON login_failures (email, failed_at);
