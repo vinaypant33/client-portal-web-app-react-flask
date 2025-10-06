@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS tickets (
     resolved_at        TEXT,
     closed_at          TEXT,
     response_due_at    TEXT NOT NULL,
-    resolution_due_at  TEXT NOT NULL
+    resolution_due_at  TEXT NOT NULL,
+    paused_since       TEXT                       -- set while waiting on the client (SLA clock stopped)
 );
 CREATE INDEX IF NOT EXISTS ix_tickets_org ON tickets (organization_id, status);
 CREATE INDEX IF NOT EXISTS ix_tickets_assignee ON tickets (assignee_id, status);
