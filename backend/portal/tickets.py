@@ -9,7 +9,7 @@ from flask import Blueprint, request
 from . import workflow
 from .app import APIError
 from .auth import current_user, login_required
-from .db import get_db, iso, now, row, rows, transaction
+from .db import get_db, iso, now, parse, row, rows, transaction
 from .rules import RULES, allowed_transitions, validate
 
 bp = Blueprint("tickets", __name__)
@@ -118,3 +118,79 @@ def ticket_detail(ticket_id: int):
     return {**summary(t, now()), "comments": comments, "events": events,
             "allowed_transitions": allowed_transitions(t["status"], user["role"]),
             "statuses": RULES["statuses"]}
+
+
+@bp.post("/tickets/<int:ticket_id>/comments")
+@login_required()
+def add_comment(ticket_id: int):
+    """Reply or internal note. The first public agent reply stops the response
+    clock and opens a new ticket; a client reply to a ticket waiting on them
+    puts it back in the agents' queue."""
+    user = current_user()
+    t = load_ticket(ticket_id, user)
+    data = validate("comment", request.get_json(silent=True))
+    internal = data.get("internal", False)
+    if internal and user["role"] == "client":
+        raise APIError(403, "Clients cannot add internal notes.")
+    if t["status"] == "closed":
+        raise APIError(409, "This ticket is closed. Please open a new ticket.")
+    at = now()
+    with transaction() as conn:
+        conn.execute("INSERT INTO comments (ticket_id, author_id, body, internal, created_at) VALUES (?, ?, ?, ?, ?)",
+                     (ticket_id, user["id"], data["body"], int(internal), iso(at)))
+        conn.execute("UPDATE tickets SET updated_at = ? WHERE id = ?", (iso(at), ticket_id))
+        if user["role"] != "client" and not internal:
+            if t["first_response_at"] is None:
+                conn.execute("UPDATE tickets SET first_response_at = ? WHERE id = ?", (iso(at), ticket_id))
+            if t["status"] == "new":
+                workflow.transition(conn, t, "open", user, at)
+        elif user["role"] == "client" and t["status"] == "pending_client":
+            workflow.transition(conn, t, "open", user, at)
+    return ticket_detail(ticket_id), 201
+
+
+@bp.post("/tickets/<int:ticket_id>/status")
+@login_required()
+def change_status(ticket_id: int):
+    user = current_user()
+    t = load_ticket(ticket_id, user)
+    body = request.get_json(silent=True) or {}
+    with transaction() as conn:
+        workflow.transition(conn, t, str(body.get("status", "")), user, now())
+    return ticket_detail(ticket_id)
+
+
+@bp.patch("/tickets/<int:ticket_id>")
+@login_required("agent", "admin")
+def update_ticket(ticket_id: int):
+    """Assign (``assignee_id``, null to unassign) or re-prioritise (SLA due dates move with it)."""
+    user = current_user()
+    t = load_ticket(ticket_id, user)
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not body or set(body) - {"assignee_id", "priority"}:
+        raise APIError(422, "Send assignee_id and/or priority.")
+    at, changes, conn = now(), {}, get_db()
+    if "assignee_id" in body:
+        aid = body["assignee_id"]
+        if aid is not None:
+            agent = conn.execute("SELECT role, active FROM users WHERE id = ?", (aid,)).fetchone() \
+                if isinstance(aid, int) and not isinstance(aid, bool) else None
+            if agent is None or agent["role"] == "client" or not agent["active"]:
+                raise APIError(422, "Tickets can only be assigned to active agents.", fields={"assignee_id": "not an agent"})
+        changes["assignee_id"] = aid
+    if "priority" in body:
+        spec = RULES["forms"]["ticket"]["priority"]
+        if body["priority"] not in spec["enum"]:
+            raise APIError(422, "Unknown priority.", fields={"priority": "must be one of: " + ", ".join(spec["enum"])})
+        plan = conn.execute("SELECT plan FROM organizations WHERE id = ?", (t["organization_id"],)).fetchone()[0]
+        response_due, resolution_due = workflow.due_dates(parse(t["created_at"]), plan, body["priority"])
+        changes.update(priority=body["priority"], response_due_at=iso(response_due),
+                       resolution_due_at=iso(resolution_due))
+    with transaction() as c:
+        sets = ", ".join(f"{k} = ?" for k in changes)
+        c.execute(f"UPDATE tickets SET {sets}, updated_at = ? WHERE id = ?", (*changes.values(), iso(at), ticket_id))
+        if "assignee_id" in changes and changes["assignee_id"] != t["assignee_id"]:
+            workflow.record(c, ticket_id, user["id"], "assigned", t["assignee_id"], changes["assignee_id"], at)
+        if "priority" in changes and changes["priority"] != t["priority"]:
+            workflow.record(c, ticket_id, user["id"], "priority", t["priority"], changes["priority"], at)
+    return ticket_detail(ticket_id)
