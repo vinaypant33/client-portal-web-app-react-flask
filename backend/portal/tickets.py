@@ -7,6 +7,7 @@ are filtered out of every client response.
 from flask import Blueprint, request
 
 from . import workflow
+from .notifications import notify
 from .app import APIError
 from .auth import current_user, login_required
 from .db import get_db, iso, now, parse, row, rows, transaction
@@ -140,12 +141,15 @@ def add_comment(ticket_id: int):
                      (ticket_id, user["id"], data["body"], int(internal), iso(at)))
         conn.execute("UPDATE tickets SET updated_at = ? WHERE id = ?", (iso(at), ticket_id))
         if user["role"] != "client" and not internal:
+            notify(conn, t["requester_id"], user["id"], t, "reply", f"{user['name']} replied", at)
             if t["first_response_at"] is None:
                 conn.execute("UPDATE tickets SET first_response_at = ? WHERE id = ?", (iso(at), ticket_id))
             if t["status"] == "new":
                 workflow.transition(conn, t, "open", user, at)
-        elif user["role"] == "client" and t["status"] == "pending_client":
-            workflow.transition(conn, t, "open", user, at)
+        elif user["role"] == "client":
+            notify(conn, t["assignee_id"], user["id"], t, "client_reply", f"{user['name']} replied", at)
+            if t["status"] == "pending_client":
+                workflow.transition(conn, t, "open", user, at)
     return ticket_detail(ticket_id), 201
 
 
@@ -155,8 +159,12 @@ def change_status(ticket_id: int):
     user = current_user()
     t = load_ticket(ticket_id, user)
     body = request.get_json(silent=True) or {}
+    at, status = now(), str(body.get("status", ""))
     with transaction() as conn:
-        workflow.transition(conn, t, str(body.get("status", "")), user, now())
+        workflow.transition(conn, t, status, user, at)
+        label = status.replace("_", " ")
+        notify(conn, t["requester_id"], user["id"], t, "status", f"status changed to {label}", at)
+        notify(conn, t["assignee_id"], user["id"], t, "status", f"status changed to {label}", at)
     return ticket_detail(ticket_id)
 
 
@@ -191,6 +199,7 @@ def update_ticket(ticket_id: int):
         c.execute(f"UPDATE tickets SET {sets}, updated_at = ? WHERE id = ?", (*changes.values(), iso(at), ticket_id))
         if "assignee_id" in changes and changes["assignee_id"] != t["assignee_id"]:
             workflow.record(c, ticket_id, user["id"], "assigned", t["assignee_id"], changes["assignee_id"], at)
+            notify(c, changes["assignee_id"], user["id"], t, "assigned", "assigned to you", at)
         if "priority" in changes and changes["priority"] != t["priority"]:
             workflow.record(c, ticket_id, user["id"], "priority", t["priority"], changes["priority"], at)
     return ticket_detail(ticket_id)

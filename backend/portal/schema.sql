@@ -67,3 +67,14 @@ CREATE TABLE IF NOT EXISTS login_failures (
     failed_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_login_failures ON login_failures (email, failed_at);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users (id),
+    ticket_id  INTEGER NOT NULL REFERENCES tickets (id),
+    kind       TEXT NOT NULL,                     -- reply, status, assigned, client_reply
+    message    TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    read_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_notifications_user ON notifications (user_id, read_at);
