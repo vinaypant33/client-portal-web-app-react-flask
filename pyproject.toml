@@ -1,0 +1,13 @@
+[project]
+name = "client-portal"
+version = "0.1.0"
+description = "Client portal: React frontend, Flask API for tickets, workflow, SLAs and admin"
+requires-python = ">=3.9"
+dependencies = ["flask>=2.3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]
