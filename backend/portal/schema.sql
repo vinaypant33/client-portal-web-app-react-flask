@@ -78,3 +78,11 @@ CREATE TABLE IF NOT EXISTS notifications (
     read_at    TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_notifications_user ON notifications (user_id, read_at);
+
+CREATE TABLE IF NOT EXISTS canned_responses (
+    id         INTEGER PRIMARY KEY,
+    title      TEXT NOT NULL UNIQUE,
+    body       TEXT NOT NULL,
+    created_by INTEGER REFERENCES users (id),
+    created_at TEXT NOT NULL
+);

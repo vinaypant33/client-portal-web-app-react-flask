@@ -42,9 +42,9 @@ def create_app(config: dict = None) -> Flask:
     def http_error(e):
         return jsonify(error=e.description), e.code
 
-    from . import auth, notifications, tickets
+    from . import admin, auth, notifications, tickets
 
-    for blueprint in (auth.bp, tickets.bp, notifications.bp):
+    for blueprint in (auth.bp, tickets.bp, notifications.bp, admin.bp):
         app.register_blueprint(blueprint, url_prefix="/api")
 
     @app.get("/api/health")
