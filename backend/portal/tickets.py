@@ -191,7 +191,10 @@ def update_ticket(ticket_id: int):
         if body["priority"] not in spec["enum"]:
             raise APIError(422, "Unknown priority.", fields={"priority": "must be one of: " + ", ".join(spec["enum"])})
         plan = conn.execute("SELECT plan FROM organizations WHERE id = ?", (t["organization_id"],)).fetchone()[0]
-        response_due, resolution_due = workflow.due_dates(parse(t["created_at"]), plan, body["priority"])
+        # keep the time already spent waiting on the client (an earlier version recomputed
+        # from created_at alone and silently dropped it)
+        response_due, resolution_due = workflow.due_dates(parse(t["created_at"]), plan, body["priority"],
+                                                          t["paused_seconds"])
         changes.update(priority=body["priority"], response_due_at=iso(response_due),
                        resolution_due_at=iso(resolution_due))
     with transaction() as c:

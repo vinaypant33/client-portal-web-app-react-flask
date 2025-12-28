@@ -54,3 +54,13 @@ def test_notifications(login, ticket):
     assert ana.post("/notifications/read", json={"ids": [feed["items"][0]["id"]]}).json["unread"] == 1
     assert ana.post("/notifications/read", json={"all": True}).json["unread"] == 0
     assert ana.post("/notifications/read", json={"ids": "all"}).status_code == 422
+
+
+def test_priority_change_keeps_time_spent_waiting_on_client(login, ticket, clock):
+    ana, sam = login("ana@acme.test"), login("sam@portal.test")
+    tid = ticket["id"]
+    status(sam, tid, "pending_client")
+    clock.advance(hours=10)
+    ana.post(f"/tickets/{tid}/comments", json={"body": "Answered."})       # due moves 10 h later
+    r = sam.patch(f"/tickets/{tid}", json={"priority": "normal"})          # premium/normal: 72 h
+    assert r.json["resolution_due_at"] == "2026-03-05T19:00:00Z"            # 72 h + the 10 h paused

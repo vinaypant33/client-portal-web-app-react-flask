@@ -19,9 +19,12 @@ from .db import iso, parse
 from .rules import RULES, allowed_transitions
 
 
-def due_dates(created: dt.datetime, plan: str, priority: str) -> tuple:
+def due_dates(created: dt.datetime, plan: str, priority: str, paused_seconds: int = 0) -> tuple:
+    """Response and resolution due dates. ``paused_seconds`` (time already
+    spent waiting on the client) extends the resolution date only."""
     hours = RULES["sla_hours"][plan][priority]
-    return created + dt.timedelta(hours=hours["response"]), created + dt.timedelta(hours=hours["resolution"])
+    return (created + dt.timedelta(hours=hours["response"]),
+            created + dt.timedelta(hours=hours["resolution"], seconds=paused_seconds))
 
 
 def record(conn, ticket_id: int, actor_id, kind: str, old, new, at: dt.datetime) -> None:
@@ -46,6 +49,7 @@ def transition(conn, ticket: dict, to: str, user: dict, at: dt.datetime) -> dict
         paused = at - parse(ticket["paused_since"])
         changes["resolution_due_at"] = iso(parse(ticket["resolution_due_at"]) + paused)
         changes["paused_since"] = None
+        changes["paused_seconds"] = ticket["paused_seconds"] + int(paused.total_seconds())
     if to == "pending_client":
         changes["paused_since"] = iso(at)
     if to == "resolved":
