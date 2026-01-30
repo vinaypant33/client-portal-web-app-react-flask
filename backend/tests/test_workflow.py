@@ -59,7 +59,8 @@ def test_notifications(login, ticket):
 def test_priority_change_keeps_time_spent_waiting_on_client(login, ticket, clock):
     ana, sam = login("ana@acme.test"), login("sam@portal.test")
     tid = ticket["id"]
-    status(sam, tid, "pending_client")
+    status(sam, tid, "open")
+    assert status(sam, tid, "pending_client").status_code == 200
     clock.advance(hours=10)
     ana.post(f"/tickets/{tid}/comments", json={"body": "Answered."})       # due moves 10 h later
     r = sam.patch(f"/tickets/{tid}", json={"priority": "normal"})          # premium/normal: 72 h
