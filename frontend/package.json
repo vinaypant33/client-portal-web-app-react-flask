@@ -1,0 +1,22 @@
+{
+  "name": "client-portal-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "React SPA for the client portal. NOT BUILT LOCALLY: written without npm access; the lib/ modules are tested with node --test.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.4.8"
+  }
+}
