@@ -11,7 +11,7 @@ workflow helpers, formatting, the ticket-list reducer). Those modules run
 under Node's built-in test runner:
 
 ```bash
-node --test frontend/tests/
+node --test frontend/tests/*.test.mjs
 ```
 
 To run the app (with network access):

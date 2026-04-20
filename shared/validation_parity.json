@@ -1,0 +1,16 @@
+{
+  "_comment": "Cases checked by both the backend (pytest) and the frontend (node --test) so the two validators agree.",
+  "cases": [
+    {"spec": {"type": "string", "required": true, "minLength": 5}, "value": "  hi  ", "error": "must be at least 5 characters"},
+    {"spec": {"type": "string", "required": true}, "value": "   ", "error": "is required"},
+    {"spec": {"type": "string", "required": false}, "value": null, "error": null},
+    {"spec": {"type": "string", "maxLength": 3}, "value": "abcd", "error": "must be at most 3 characters"},
+    {"spec": {"type": "string", "format": "email"}, "value": "a@b", "error": "must be a valid e-mail address"},
+    {"spec": {"type": "string", "format": "email"}, "value": "ana@acme.test", "error": null},
+    {"spec": {"type": "string", "enum": ["low", "high"]}, "value": "mid", "error": "must be one of: low, high"},
+    {"spec": {"type": "string"}, "value": 5, "error": "must be text"},
+    {"spec": {"type": "integer"}, "value": 2.5, "error": "must be a whole number"},
+    {"spec": {"type": "integer"}, "value": 3, "error": null},
+    {"spec": {"type": "boolean"}, "value": "yes", "error": "must be true or false"}
+  ]
+}
