@@ -1,7 +1,7 @@
 """Application factory."""
 import os
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
 from werkzeug.exceptions import HTTPException
 
 from . import db
@@ -50,5 +50,22 @@ def create_app(config: dict = None) -> Flask:
     @app.get("/api/health")
     def health():
         return {"status": "ok"}
+
+    # Serve the built React app (frontend/dist) when it exists. The SPA owns
+    # every non-API path, so unknown paths fall back to index.html.
+    dist = os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist")
+
+    @app.get("/", defaults={"path": ""})
+    @app.get("/<path:path>")
+    def spa(path):
+        if path.startswith("api/"):
+            return jsonify(error="Not found."), 404
+        if not os.path.isdir(dist):
+            return jsonify(error="Frontend not built. Run `npm run build` in frontend/, "
+                                 "or use the Vite dev server on :5173."), 404
+        full = os.path.join(dist, path)
+        if path and os.path.isfile(full):
+            return send_from_directory(dist, path)
+        return send_from_directory(dist, "index.html")
 
     return app
